@@ -16,6 +16,7 @@ const userSchema = gql`
   type Query {
     getUsers: [User]
     getUserById(id: ID!): User
+    getUsersByRole(role: String!): [User]
   }
 
   type Mutation {

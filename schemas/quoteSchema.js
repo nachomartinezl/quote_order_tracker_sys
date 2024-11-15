@@ -3,7 +3,7 @@ const { gql } = require('apollo-server-express');
 const quoteSchema = gql`
   type Quote {
     id: ID!
-    clientId: ID!
+    client: Client
     createdBy: User
     assignedTo: User
     status: QuoteStatus

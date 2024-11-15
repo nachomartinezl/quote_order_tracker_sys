@@ -1,10 +1,18 @@
 const User = require('../models/User');
+const Quote = require('../models/Quote');
+const Order = require('../models/Order');
 
 const userResolver = {
   Query: {
     getUsers: async () => await User.find(),
     getUserById: async (_, { id }) => await User.findById(id),
+
+    // Fetch users by their role
+    getUsersByRole: async (_, { role }) => {
+      return await User.find({ role });
+    }
   },
+
   Mutation: {
     addUser: async (_, { name, email, password, role, phone }) => {
       const newUser = new User({ name, email, passwordHash: password, role, phone });

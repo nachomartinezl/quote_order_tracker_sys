@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
 const quoteSchema = new mongoose.Schema({
-  clientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Client' },
+  client: { type: mongoose.Schema.Types.ObjectId, ref: 'Client', required: true },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   status: { type: String, enum: ['unclaimed', 'claimed', 'approved', 'rejected'], default: 'unclaimed' },
