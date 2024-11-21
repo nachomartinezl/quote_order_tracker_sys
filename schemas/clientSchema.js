@@ -16,6 +16,7 @@ const clientSchema = gql`
   type Query {
     getClients: [Client]
     getClientById(id: ID!): Client
+    getClientsByUser(userId: ID!): [Client]
   }
 
   type Mutation {

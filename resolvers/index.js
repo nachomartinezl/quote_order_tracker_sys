@@ -12,6 +12,7 @@ const activityLogResolver = require('./activityLogResolver');
 const documentResolver = require('./documentResolver');
 const clientResolver = require('./clientResolver');
 const roleResolver = require('./roleResolver');
+const permissionsResolver = require('./permissionsResolver');
 
 // Merge all resolvers into one
 const resolvers = mergeResolvers([
@@ -24,7 +25,8 @@ const resolvers = mergeResolvers([
   activityLogResolver,
   documentResolver,
   clientResolver,
-  roleResolver
+  roleResolver,
+  permissionsResolver,
 ]);
 
 module.exports = resolvers;

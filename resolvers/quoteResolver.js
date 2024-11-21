@@ -1,94 +1,163 @@
-const Quote = require('../models/Quote');
+const Quote = require("../models/Quote");
+const Client = require("../models/Client");
+const mongoose = require('mongoose');
+
+const { Types: { ObjectId } } = mongoose;
 
 const quoteResolver = {
   Query: {
-    // Fetch a single quote by ID
-    getQuote: async (_, { id }) => {
-      try {
-        // Populate the client details
-        const quote = await Quote.findById(id).populate('client');
-        if (!quote) {
-          throw new Error(`Quote with ID ${id} not found`);
-        }
-        console.log('Fetched Quote:', quote); // Debugging output
-        return quote;
-      } catch (error) {
-        console.error(`Error fetching quote by ID: ${error.message}`);
-        throw new Error('Failed to fetch quote');
+    getQuote: async (_, { id }) => 
+      await Quote.findById(new ObjectId(id)).populate(
+        "client createdBy assignedSalesRep assignedPurchaser"
+      ),
+
+    getQuotesByUser: async (_, { userId, role }, context) => {
+      if (role === "admin") {
+        return await Quote.find().populate(
+          "client createdBy assignedSalesRep assignedPurchaser"
+        );
+      } else if (role === "sales") {
+        const clients = await Client.find({ assignedRepId: new ObjectId(userId) }).select("_id");
+        const clientIds = clients.map((client) => client._id);
+        return await Quote.find({ client: { $in: clientIds } }).populate(
+          "client createdBy assignedSalesRep assignedPurchaser"
+        );
+      } else if (role === "purchaser") {
+        return await Quote.find({
+          $or: [{ assignedPurchaser: new ObjectId(userId) }, { assignedPurchaser: null }],
+        }).populate("client createdBy assignedSalesRep assignedPurchaser");
+      } else {
+        throw new Error("Unauthorized: You do not have access to this data.");
       }
     },
-
-    // Fetch all quotes
-    getQuotes: async () => {
-      try {
-        // Populate the client details for all quotes
-        const quotes = await Quote.find().populate('client');
-        console.log('Fetched Quotes:', quotes); // Debugging output
-        return quotes;
-      } catch (error) {
-        console.error(`Error fetching quotes: ${error.message}`);
-        throw new Error('Failed to fetch quotes');
-      }
-    }
   },
 
   Mutation: {
-    // Create a new quote
-    createQuote: async (_, { clientId, products, margins, totalAmount, commissionRate, deliveryEstimate }) => {
-      try {
-        // Assign clientId to client field
-        const newQuote = new Quote({
-          client: clientId,
-          products,
-          margins,
-          totalAmount,
-          commissionRate,
-          deliveryEstimate
-        });
-        const savedQuote = await newQuote.save();
-        console.log('Quote Created:', savedQuote); // Debugging output
-        return savedQuote;
-      } catch (error) {
-        console.error(`Error creating quote: ${error.message}`);
-        throw new Error('Failed to create quote');
-      }
+    createQuote: async (
+      _,
+      {
+        clientId,
+        products,
+        description,
+        margins,
+        totalAmount,
+        commissionRate,
+        deliveryEstimate,
+        assignedSalesRep,
+      },
+      context
+    ) => {
+      const isClient = context.role === "client";
+      const status = isClient ? "quote_created" : "sales_review";
+      const newQuote = new Quote({
+        client: new ObjectId(clientId),
+        createdBy: context.userId,
+        assignedSalesRep: assignedSalesRep ? new ObjectId(assignedSalesRep) : (isClient ? null : new ObjectId(context.userId)),
+        description,
+        products,
+        margins,
+        totalAmount,
+        commissionRate,
+        deliveryEstimate,
+        status,
+      });
+
+      const savedQuote = await newQuote.save();
+      return await Quote.findById(savedQuote._id).populate("client createdBy assignedSalesRep assignedPurchaser");
     },
 
-    // Update an existing quote
-    updateQuote: async (_, { id, ...updates }) => {
-      try {
-        // Update the quote and populate client details
-        const updatedQuote = await Quote.findByIdAndUpdate(
-          id,
-          updates,
-          { new: true }
-        ).populate('client');
-        if (!updatedQuote) {
-          throw new Error(`Quote with ID ${id} not found`);
-        }
-        console.log('Updated Quote:', updatedQuote); // Debugging output
-        return updatedQuote;
-      } catch (error) {
-        console.error(`Error updating quote: ${error.message}`);
-        throw new Error('Failed to update quote');
+    assignSalesRep: async (_, { quoteId, userId }, context) => {
+      if (context.role !== "admin") {
+        throw new Error("Only Admins can assign Sales Reps");
       }
+
+      return await Quote.findByIdAndUpdate(
+        new ObjectId(quoteId),
+        { assignedSalesRep: new ObjectId(userId), status: "sales_review" },
+        { new: true }
+      ).populate("assignedSalesRep");
     },
 
-    // Delete a quote by ID
-    deleteQuote: async (_, { id }) => {
-      try {
-        const deletedQuote = await Quote.findByIdAndDelete(id);
-        if (!deletedQuote) {
-          throw new Error(`Quote with ID ${id} not found`);
-        }
-        console.log('Deleted Quote:', deletedQuote); // Debugging output
-        return true;
-      } catch (error) {
-        console.error(`Error deleting quote: ${error.message}`);
-        throw new Error('Failed to delete quote');
+    assignPurchaser: async (_, { quoteId, userId }, context) => {
+      if (context.role !== "admin" && context.role !== "sales") {
+        throw new Error("Only Admins or Sales reps can assign Purchasers");
       }
-    }
-  }
+
+      return await Quote.findByIdAndUpdate(
+        new ObjectId(quoteId),
+        { assignedPurchaser: new ObjectId(userId), status: "purchaser_review" },
+        { new: true }
+      ).populate("assignedPurchaser");
+    },
+
+
+    claimQuoteByPurchaser: async (_, { quoteId }, context) => {
+      if (context.role !== "purchaser") {
+        throw new Error("Only Purchasers can claim quotes");
+      }
+
+      return await Quote.findByIdAndUpdate(
+        new ObjectId(quoteId),
+        { assignedPurchaser: new ObjectId(context.userId), status: "purchaser_review" },
+        { new: true }
+      ).populate("assignedPurchaser");
+    },
+
+    purchaserReviewCompleted: async (_, { quoteId }) => {
+      return await Quote.findByIdAndUpdate(
+        new ObjectId(quoteId),
+        { status: "admin_review" },
+        { new: true }
+      );
+    },
+
+    adminApproveForSalesReview: async (_, { quoteId }) => {
+      return await Quote.findByIdAndUpdate(
+        new ObjectId(quoteId),
+        { status: "sales_review" },
+        { new: true }
+      );
+    },
+
+    clientConfirmation: async (_, { quoteId }) => {
+      return await Quote.findByIdAndUpdate(
+        new ObjectId(quoteId),
+        { status: "final_admin_approval" },
+        { new: true }
+      );
+    },
+
+    confirmQuoteByAdmin: async (_, { quoteId }) => {
+      return await Quote.findByIdAndUpdate(
+        new ObjectId(quoteId),
+        { status: "approved" },
+        { new: true }
+      );
+    },
+
+    rejectQuote: async (_, { quoteId, reason }, context) => {
+      if (context.role !== "admin") {
+        throw new Error("Only Admins can reject quotes");
+      }
+
+      return await Quote.findByIdAndUpdate(
+        new ObjectId(quoteId),
+        { status: "rejected", rejectionReason: reason },
+        { new: true }
+      );
+    },
+
+    cancelQuote: async (_, { quoteId }, context) => {
+      if (context.role !== "sales" && context.role !== "admin") {
+        throw new Error("Only Sales Reps or Admins can cancel quotes");
+      }
+      return await Quote.findByIdAndUpdate(
+        new ObjectId(quoteId),
+        { status: "canceled" },
+        { new: true }
+      );
+    },
+  },
 };
 
 module.exports = quoteResolver;

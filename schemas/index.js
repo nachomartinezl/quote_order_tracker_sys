@@ -12,6 +12,7 @@ const activityLogSchema = require('./activityLogSchema');
 const documentSchema = require('./documentSchema');
 const clientSchema = require('./clientSchema');
 const roleSchema = require('./roleSchema');
+const permissionsSchema = require('./permissionsSchema');
 
 // Merge all schemas into one
 const typeDefs = mergeTypeDefs([
@@ -24,7 +25,8 @@ const typeDefs = mergeTypeDefs([
   activityLogSchema,
   documentSchema,
   clientSchema,
-  roleSchema
+  roleSchema,
+  permissionsSchema,
 ]);
 
 module.exports = typeDefs;

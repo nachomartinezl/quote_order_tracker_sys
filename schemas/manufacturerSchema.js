@@ -6,6 +6,7 @@ const manufacturerSchema = gql`
     id: ID!
     name: String!
     contactPerson: String
+    assignedRepId: String
     email: String!
     phone: String
     address: String
@@ -17,6 +18,7 @@ const manufacturerSchema = gql`
   type Query {
     getManufacturer(id: ID!): Manufacturer
     getManufacturers: [Manufacturer]
+    getManufacturersByUser(userId: ID!): [Manufacturer]
   }
 
   type Mutation {

@@ -4,7 +4,15 @@ const Manufacturer = require('../models/Manufacturer');
 const manufacturerResolver = {
   Query: {
     getManufacturer: async (_, { id }) => await Manufacturer.findById(id),
-    getManufacturers: async () => await Manufacturer.find()
+    getManufacturers: async () => await Manufacturer.find(),
+    getManufacturersByUser: async (_, { userId }) => {
+      try {
+        // Find manufacturers assigned to the Sales Rep
+        return await Manufacturer.find({ assignedRepId: userId });
+      } catch (error) {
+        throw new Error('Error fetching manufacturers associated with the purchases representative');
+      }
+    },
   },
   Mutation: {
     createManufacturer: async (_, { name, contactPerson, email, phone, address }) => {
