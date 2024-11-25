@@ -1,11 +1,14 @@
 const User = require('../models/User');
-const Quote = require('../models/Quote');
-const Order = require('../models/Order');
+const mongoose = require('mongoose');
+
+const { Types: { ObjectId } } = mongoose;
 
 const userResolver = {
   Query: {
     getUsers: async () => await User.find(),
-    getUserById: async (_, { id }) => await User.findById(id),
+    getUserById: async (_, { id }) => {
+      return await User.findById(new ObjectId(id));
+    },
 
     // Fetch users by their role
     getUsersByRole: async (_, { role }) => {

@@ -8,6 +8,7 @@ const clientSchema = new mongoose.Schema({
   address: { type: String },
   assignedRepId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   orders: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Order' }],
+  quotes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Quote' }], // Add this field for quotes
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 });

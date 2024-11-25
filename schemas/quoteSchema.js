@@ -59,7 +59,7 @@
 
     type Query {
       getQuote(id: ID!): Quote
-      getQuotesByUser(userId: ID!, role: String!): [Quote]
+      getQuotes(userId: ID!, role: String!, clientId: ID): [Quote]
     }
 
     type Mutation {

@@ -48,7 +48,7 @@ const orderSchema = gql`
 
   type Query {
     getOrder(id: ID!): Order
-    getOrdersByUser(userId: ID!, role: String!): [Order]
+    getOrders(userId: ID!, role: String!, clientId: ID): [Order]
   }
 
   type Mutation {
