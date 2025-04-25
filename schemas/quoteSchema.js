@@ -72,6 +72,7 @@
         commissionRate: Float,
         deliveryEstimate: String,
         assignedSalesRep: ID,
+        assignedPurchaser: ID,
       ): Quote
       assignSalesRep(quoteId: ID!, userId: ID!): Quote
       assignPurchaser(quoteId: ID!, userId: ID!): Quote

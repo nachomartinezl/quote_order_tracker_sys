@@ -53,12 +53,13 @@ const orderResolver = {
         totalAmount,
         deliveryDate,
         trackingNumber,
+        createdBy,
       },
       context
     ) => {
-      if (context.role !== "purchaser" && context.role !== "admin") {
-        throw new Error("Only Purchasers or Admins can create orders");
-      }
+     // if (context.role !== "purchaser" && context.role !== "admin") {
+     //   throw new Error("Only Purchasers or Admins can create orders");
+     // }
 
       const newOrder = new Order({
         client: new ObjectId(clientId),
@@ -68,7 +69,8 @@ const orderResolver = {
         totalAmount,
         deliveryDate,
         trackingNumber,
-        createdBy: new ObjectId(context.userId),
+        //createdBy: new ObjectId(context.userId),
+        createdBy: new ObjectId(createdBy),
         status: "order_pending",
       });
 

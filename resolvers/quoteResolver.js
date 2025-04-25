@@ -11,33 +11,39 @@ const quoteResolver = {
         "client createdBy assignedSalesRep assignedPurchaser"
       ),
 
-    getQuotes: async (_, { userId, role, clientId }, context) => {
-      const filter = {};
-
-      if (clientId) {
-        // Fetch quotes for a specific client
-        filter.client = new ObjectId(clientId);
-      } else if (role === "admin") {
-        // Admin can fetch all quotes
-      } else if (role === "sales") {
-        // Sales reps see quotes for their assigned clients
-        const clients = await Client.find({ assignedRepId: new ObjectId(userId) }).select("_id");
-        const clientIds = clients.map((client) => client._id);
-        filter.client = { $in: clientIds };
-      } else if (role === "purchases") {
-        // Purchasers see quotes assigned to them or unassigned
-        filter.$or = [
-          { assignedPurchaser: new ObjectId(userId) },
-          { assignedPurchaser: null }
-        ];
-      } else {
-        throw new Error("Unauthorized: You do not have access to this data.");
-      }
-
-      return await Quote.find(filter).populate(
-        "client createdBy assignedSalesRep assignedPurchaser"
-      );
-    },
+      getQuotes: async (_, { userId, role, clientId }, context) => {
+        const filter = {};
+      
+        if (role === "client") {
+          // Clients can only see their own quotes
+          if (!clientId) {
+            throw new Error("Unauthorized: Client ID is required.");
+          }
+          filter.client = new ObjectId(clientId);
+        } else if (clientId) {
+          // Fetch quotes for a specific client (used by admins or sales)
+          filter.client = new ObjectId(clientId);
+        } else if (role === "admin") {
+          // Admin can fetch all quotes
+        } else if (role === "sales") {
+          // Sales reps see quotes for their assigned clients
+          const clients = await Client.find({ assignedRepId: new ObjectId(userId) }).select("_id");
+          const clientIds = clients.map((client) => client._id);
+          filter.client = { $in: clientIds };
+        } else if (role === "purchases") {
+          // Purchasers see quotes assigned to them or unassigned
+          filter.$or = [
+            { assignedPurchaser: new ObjectId(userId) },
+            { assignedPurchaser: null },
+          ];
+        } else {
+          throw new Error("Unauthorized: You do not have access to this data.");
+        }
+      
+        return await Quote.find(filter).populate(
+          "client createdBy assignedSalesRep assignedPurchaser"
+        );
+      },      
   },
 
   Mutation: {
@@ -52,6 +58,8 @@ const quoteResolver = {
         commissionRate,
         deliveryEstimate,
         assignedSalesRep,
+        assignedPurchaser,
+        createdBy,
       },
       context
     ) => {
@@ -59,8 +67,10 @@ const quoteResolver = {
       const status = isClient ? "quote_created" : "sales_review";
       const newQuote = new Quote({
         client: new ObjectId(clientId),
-        createdBy: context.userId,
+        createdBy: new ObjectId(createdBy),
+       // createdBy: context.userId,
         assignedSalesRep: assignedSalesRep ? new ObjectId(assignedSalesRep) : (isClient ? null : new ObjectId(context.userId)),
+        assignedPurchaser,
         description,
         products,
         margins,

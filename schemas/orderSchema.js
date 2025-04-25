@@ -59,7 +59,9 @@ const orderSchema = gql`
       description: String,
       totalAmount: Float,
       deliveryDate: String,
-      trackingNumber: String
+      trackingNumber: String,
+      createdBy: ID,
+      assignedPurchaser: ID,
     ): Order
     purchaserSubmitReview(orderId: ID!): Order
     adminApproveOrder(orderId: ID!): Order
