@@ -1,35 +1,47 @@
 const { gql } = require('apollo-server-express');
 
 const notificationSchema = gql`
-type Notification {
+  type Notification {
     id: ID!
-    userId: User
+    user: User
     message: String
     type: NotificationType
     status: NotificationStatus
-    relatedQuoteId: Quote
+    relatedQuote: Quote
     createdAt: String
   }
-  
+
   enum NotificationType {
     system
     reminder
     update
   }
-  
+
   enum NotificationStatus {
     unread
     read
   }
-  
-  extend type Query {
-    getNotifications(userId: ID!): [Notification]
+
+  type Query {
+    getNotifications: [Notification]
+    getNotification(id: ID!): Notification
   }
-  
-  extend type Mutation {
-    markNotificationAsRead(id: ID!): Notification
+
+  type Mutation {
+    createNotification(
+      userId: ID!,
+      message: String!,
+      type: NotificationType!,
+      relatedQuoteId: ID
+    ): Notification
+
+    updateNotificationStatus(
+      id: ID!,
+      status: NotificationStatus!
+    ): Notification
+
     deleteNotification(id: ID!): Boolean
   }
-  `;
+`;
 
-  module.exports = notificationSchema;
+module.exports = notificationSchema;

@@ -9,10 +9,13 @@ const roleSchema = gql`
 
   type Query {
     getRoles: [Role]
+    getRole(id: ID!): Role
   }
 
   type Mutation {
-    addRole(roleName: String!, permissions: [String]!): Role
+    createRole(roleName: String!, permissions: [String]!): Role
+    updateRole(id: ID!, roleName: String, permissions: [String]): Role
+    deleteRole(id: ID!): Boolean
   }
 `;
 

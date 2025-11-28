@@ -1,33 +1,36 @@
 const { gql } = require('apollo-server-express');
 
 const documentSchema = gql`
-type Document {
+  type Document {
     id: ID!
-    quoteId: Quote
+    quote: Quote
     fileName: String!
     fileType: String!
     url: String!
     uploadedBy: User
     createdAt: String
   }
-  
-  extend type Query {
+
+  type Query {
     getDocument(id: ID!): Document
-    getDocuments: [Document]
+    getDocuments(quoteId: ID): [Document]
   }
-  
-  extend type Mutation {
-    createDocument(input: CreateDocumentInput!): Document
+
+  type Mutation {
+    createDocument(
+      quoteId: ID!,
+      fileName: String!,
+      fileType: String!,
+      url: String!
+    ): Document
+
+    updateDocument(
+      id: ID!,
+      fileName: String
+    ): Document
+
     deleteDocument(id: ID!): Boolean
   }
-  
-  input CreateDocumentInput {
-    quoteId: ID
-    fileName: String!
-    fileType: String!
-    url: String!
-    uploadedBy: ID
-  }
-  `;  
+`;
 
-  module.exports = documentSchema;
+module.exports = documentSchema;

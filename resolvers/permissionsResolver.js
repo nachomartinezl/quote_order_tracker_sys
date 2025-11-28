@@ -2,22 +2,21 @@ const rolePermissions = require('../config/permissions');
 
 const permissionsResolver = {
   Query: {
-    getAvailableActions: (_, { workflow, status, role }) => {
-      console.log("Workflow Permissions Request:", { workflow, status, role }); // Debugging
+    getAvailableActions: (_, { workflow, status }, context) => {
+      if (!context.userId) {
+        throw new Error('Unauthorized');
+      }
 
-      // Check if the workflow exists in the permissions configuration
+      const role = context.role;
+
       if (!rolePermissions[workflow]) {
         throw new Error(`Invalid workflow: ${workflow}`);
       }
 
-      // Fetch actions based on workflow, role, and status
       const actions = rolePermissions[workflow][role]?.[status] || [];
-      console.log("Available Actions:", actions); // Debugging
-
       return actions;
     },
   },
 };
-
 
 module.exports = permissionsResolver;

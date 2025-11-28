@@ -1,28 +1,29 @@
 const { gql } = require('apollo-server-express');
 
 const activityLogSchema = gql`
-type ActivityLog {
+  type ActivityLog {
     id: ID!
-    userId: User
+    user: User
     action: String
     description: String
     relatedId: ID
     timestamp: String
   }
-  
-  extend type Query {
-    getActivityLogs(userId: ID!): [ActivityLog]
+
+  type Query {
+    getActivityLogs(userId: ID): [ActivityLog]
+    getActivityLog(id: ID!): ActivityLog
   }
-  
-  extend type Mutation {
-    createActivityLog(input: CreateActivityLogInput!): ActivityLog
-  }
-  
-  input CreateActivityLogInput {
-    userId: ID!
-    action: String
-    description: String
-    relatedId: ID
+
+  type Mutation {
+    createActivityLog(
+      userId: ID!,
+      action: String!,
+      description: String,
+      relatedId: ID
+    ): ActivityLog
+
+    deleteActivityLog(id: ID!): Boolean
   }
 `;
 

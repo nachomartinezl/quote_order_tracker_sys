@@ -8,20 +8,39 @@ const clientSchema = gql`
     email: String!
     phone: String
     address: String
-    assignedRepId: ID
-    quotes: [Quote] 
-    orders: [Order] 
+    assignedRep: User
+    quotes: [Quote]
+    orders: [Order]
     createdAt: String
     updatedAt: String
   }
 
   type Query {
-  getClients(userId: ID, role: String!): [Client]
-  getClientById(id: ID!): Client
-}
+    getClients: [Client]
+    getClientById(id: ID!): Client
+  }
 
   type Mutation {
-    addClient(companyName: String!, contactPerson: String!, email: String!, phone: String, address: String): Client
+    createClient(
+      companyName: String!,
+      contactPerson: String!,
+      email: String!,
+      phone: String,
+      address: String,
+      assignedRepId: ID
+    ): Client
+
+    updateClient(
+      id: ID!,
+      companyName: String,
+      contactPerson: String,
+      email: String,
+      phone: String,
+      address: String,
+      assignedRepId: ID
+    ): Client
+
+    deleteClient(id: ID!): Boolean
   }
 `;
 

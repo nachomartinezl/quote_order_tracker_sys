@@ -12,21 +12,8 @@ const clientSchema = new mongoose.Schema({
   
 }, { 
   timestamps: true,
-  toJSON: { virtuals: true }, // Allow population
-  toObject: { virtuals: true } 
-});
-
-// VIRTUALS: This lets you populate 'orders' without storing them in the database
-clientSchema.virtual('orders', {
-  ref: 'Order',
-  localField: '_id',
-  foreignField: 'client'
-});
-
-clientSchema.virtual('quotes', {
-  ref: 'Quote',
-  localField: '_id',
-  foreignField: 'client'
+  toJSON: { virtuals: true },
+  toObject: { virtuals: true }
 });
 
 module.exports = mongoose.model('Client', clientSchema);
