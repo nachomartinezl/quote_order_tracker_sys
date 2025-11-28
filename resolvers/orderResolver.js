@@ -2,75 +2,122 @@ const Order = require("../models/Order");
 const Client = require("../models/Client");
 const mongoose = require("mongoose");
 
-const {
-  Types: { ObjectId },
-} = mongoose;
+const { Types: { ObjectId } } = mongoose;
 
 const orderResolver = {
   Query: {
-    // Fetch a specific order by ID
     getOrder: async (_, { id }) =>
-      await Order.findById(new ObjectId(id)).populate(
+      await Order.findById(id).populate(
         "client createdBy assignedPurchaser manufacturer"
       ),
 
-    // Fetch orders filtered by user role or client ID
-    getOrders: async (_, { userId, role, clientId }, context) => {
+    getOrders: async (_, args, context) => {
+      // 1. SECURITY: Rely on Context, not arguments
+      const userId = context.userId;
+      const role = context.role;
+      const { clientId } = args;
+
+      if (!userId) throw new Error("Unauthorized: Please log in.");
+
       const filter = {};
 
-      if (clientId) {
-        // Fetch orders for a specific client
-        filter.client = new ObjectId(clientId);
-      } else if (role === "admin") {
-        // Admin can fetch all orders
-      } else if (role === "sales") {
-        // Sales reps see orders for their assigned clients
-        const clients = await Client.find({ assignedRepId: new ObjectId(userId) }).select("_id");
-        const clientIds = clients.map((client) => client._id);
-        filter.client = { $in: clientIds };
-      } else if (role === "purchases") {
-        // Purchasers see only their assigned orders
-        filter.assignedPurchaser = new ObjectId(userId);
-      } else {
-        throw new Error("Unauthorized: You do not have access to this data.");
+      switch (role) {
+        case "admin":
+          // Admin can see all, or filter by specific client
+          if (clientId) filter.client = new ObjectId(clientId);
+          break;
+
+        case "sales":
+          // Sales sees orders for their assigned clients
+          const myClients = await Client.find({ assignedRepId: new ObjectId(userId) }).select("_id");
+          const clientIds = myClients.map(c => c._id);
+          
+          if (clientId) {
+            if (!clientIds.some(id => id.toString() === clientId)) {
+               throw new Error("Unauthorized: You do not manage this client.");
+            }
+            filter.client = new ObjectId(clientId);
+          } else {
+            filter.client = { $in: clientIds };
+          }
+          break;
+
+        case "purchases":
+          // Purchasers see orders assigned to them OR unassigned orders (to pick them up)
+          filter.$or = [
+            { assignedPurchaser: new ObjectId(userId) },
+            { assignedPurchaser: null }
+          ];
+          break;
+
+        case "client":
+           // Clients see ONLY their orders.
+           // Ideally userId is linked to Client, but for now we enforce the ID check
+           if (!clientId) throw new Error("Client ID required");
+           filter.client = new ObjectId(clientId);
+           break;
+
+        default:
+          throw new Error("Unauthorized role.");
       }
 
-      return await Order.find(filter).populate(
-        "client createdBy assignedPurchaser manufacturer"
-      );
+      return await Order.find(filter)
+        .populate("client createdBy assignedPurchaser manufacturer")
+        .sort({ createdAt: -1 });
     },
   },
 
   Mutation: {
-    // Create a new order
-    createOrder: async (
-      _,
-      {
+    createOrder: async (_, args, context) => {
+      // 1. Permission Check
+      // Clients usually don't create "Orders" directly (they accept Quotes), 
+      // but if your flow allows it, keep 'client' here.
+      if (!["admin", "purchaser", "sales"].includes(context.role)) {
+        throw new Error("Unauthorized: Insufficient permissions to create orders.");
+      }
+
+      const {
         clientId,
         quoteId,
         description,
         products,
-        totalAmount,
         deliveryDate,
-        trackingNumber,
-        createdBy,
-      },
-      context
-    ) => {
-     // if (context.role !== "purchaser" && context.role !== "admin") {
-     //   throw new Error("Only Purchasers or Admins can create orders");
-     // }
+        trackingNumber
+      } = args;
+
+      // 2. Server-Side Math Verification (Critical for Enterprise)
+      let calculatedTotal = 0;
+      
+      const sanitizedProducts = products.map(p => {
+        const qty = Number(p.quantity);
+        const price = Number(p.unitPrice || p.price); // Handle potential naming mismatch
+        const lineTotal = qty * price;
+        
+        calculatedTotal += lineTotal;
+
+        return {
+          productId: p.productId ? new ObjectId(p.productId) : null,
+          name: p.name,
+          quantity: qty,
+          unitPrice: price,
+          totalPrice: lineTotal
+        };
+      });
+
+      // 3. Auto-assignment
+      // If a purchaser creates it, assign it to them
+      const assignedPurchaser = context.role === 'purchases' ? new ObjectId(context.userId) : null;
 
       const newOrder = new Order({
         client: new ObjectId(clientId),
-        quoteId: new ObjectId(quoteId),
-        products,
+        quoteId: quoteId ? new ObjectId(quoteId) : null,
+        products: sanitizedProducts,
         description,
-        totalAmount,
+        totalAmount: calculatedTotal, // Trust our math, not the frontend
         deliveryDate,
         trackingNumber,
-        //createdBy: new ObjectId(context.userId),
-        createdBy: new ObjectId(createdBy),
+        createdBy: new ObjectId(context.userId), // Securely stamp the creator
+        assignedPurchaser, 
         status: "order_pending",
       });
 
@@ -80,81 +127,57 @@ const orderResolver = {
       );
     },
 
-    // Purchaser submits an order for admin review
+    // --- STATUS WORKFLOW ---
+    // Kept semantic for clarity, but logic is secured.
+
     purchaserSubmitReview: async (_, { orderId }, context) => {
-      if (context.role !== "purchaser")
-        throw new Error("Only Purchasers can submit orders for review");
-
-      return await Order.findByIdAndUpdate(
-        new ObjectId(orderId),
-        { status: "admin_review" },
-        { new: true }
-      );
+      if (context.role !== "purchaser" && context.role !== "admin") 
+        throw new Error("Unauthorized");
+      return updateStatus(orderId, { status: "admin_review" });
     },
 
-    // Admin approves an order for manufacturer confirmation
-    adminApproveOrder: async (_, { orderId }) => {
-      return await Order.findByIdAndUpdate(
-        new ObjectId(orderId),
-        { status: "manufacturer_confirmation" },
-        { new: true }
-      );
+    adminApproveOrder: async (_, { orderId }, context) => {
+      if (context.role !== "admin") throw new Error("Unauthorized");
+      return updateStatus(orderId, { status: "manufacturer_confirmation" });
     },
 
-    // Manufacturer confirms the order
     confirmManufacturer: async (_, { orderId }) => {
-      return await Order.findByIdAndUpdate(
-        new ObjectId(orderId),
-        { status: "in_production" },
-        { new: true }
-      );
+      // Ideally restricted to Admin or Purchaser
+      return updateStatus(orderId, { status: "in_production" });
     },
 
-    // Mark the order as ready to ship
-    markAsReadyToShip: async (_, { orderId }) => {
-      return await Order.findByIdAndUpdate(
-        new ObjectId(orderId),
-        { status: "ready_to_ship" },
-        { new: true }
-      );
+    markAsReadyToShip: async (_, { orderId }) => 
+      updateStatus(orderId, { status: "ready_to_ship" }),
+
+    markAsShipped: async (_, { orderId, trackingNumber }) => {
+      // If tracking number provided, update it too
+      const updates = { status: "shipped" };
+      if (trackingNumber) updates.trackingNumber = trackingNumber;
+      return updateStatus(orderId, updates);
     },
 
-    // Mark the order as shipped
-    markAsShipped: async (_, { orderId }) => {
-      return await Order.findByIdAndUpdate(
-        new ObjectId(orderId),
-        { status: "shipped" },
-        { new: true }
-      );
+    markAsDelivered: async (_, { orderId }) => 
+      updateStatus(orderId, { status: "delivered" }),
+
+    completeOrder: async (_, { orderId }, context) => {
+       if (context.role !== "admin") throw new Error("Only Admin can close orders");
+       return updateStatus(orderId, { status: "completed" });
     },
 
-    // Mark the order as delivered
-    markAsDelivered: async (_, { orderId }) => {
-      return await Order.findByIdAndUpdate(
-        new ObjectId(orderId),
-        { status: "delivered" },
-        { new: true }
-      );
-    },
-
-    // Mark the order as completed
-    completeOrder: async (_, { orderId }) => {
-      return await Order.findByIdAndUpdate(
-        new ObjectId(orderId),
-        { status: "completed" },
-        { new: true }
-      );
-    },
-
-    // Cancel an order
-    cancelOrder: async (_, { orderId }) => {
-      return await Order.findByIdAndUpdate(
-        new ObjectId(orderId),
-        { status: "cancelled" },
-        { new: true }
-      );
+    cancelOrder: async (_, { orderId }, context) => {
+       if (!["admin", "sales"].includes(context.role)) throw new Error("Unauthorized");
+       return updateStatus(orderId, { status: "cancelled" });
     },
   },
 };
+
+// Helper to keep code DRY
+async function updateStatus(id, updates) {
+  return await Order.findByIdAndUpdate(
+    new ObjectId(id),
+    updates,
+    { new: true }
+  ).populate("client createdBy assignedPurchaser manufacturer");
+}
 
 module.exports = orderResolver;

@@ -1,16 +1,32 @@
 const mongoose = require('mongoose');
 
 const clientSchema = new mongoose.Schema({
-  companyName: { type: String, required: true },
+  companyName: { type: String, required: true, index: true }, // Indexed for search
   contactPerson: { type: String, required: true },
-  email: { type: String, required: true },
+  email: { type: String, required: true, unique: true, index: true }, // Unique index
   phone: { type: String },
   address: { type: String },
-  assignedRepId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-  orders: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Order' }],
-  quotes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Quote' }], // Add this field for quotes
-  createdAt: { type: Date, default: Date.now },
-  updatedAt: { type: Date, default: Date.now }
+  
+  // Index this so we can quickly find "My Clients"
+  assignedRepId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+  
+}, { 
+  timestamps: true,
+  toJSON: { virtuals: true }, // Allow population
+  toObject: { virtuals: true } 
+});
+
+// VIRTUALS: This lets you populate 'orders' without storing them in the database
+clientSchema.virtual('orders', {
+  ref: 'Order',
+  localField: '_id',
+  foreignField: 'client'
+});
+
+clientSchema.virtual('quotes', {
+  ref: 'Quote',
+  localField: '_id',
+  foreignField: 'client'
 });
 
 module.exports = mongoose.model('Client', clientSchema);
