@@ -1,4 +1,3 @@
-
 const { gql } = require('apollo-server-express');
 
 const manufacturerSchema = gql`
@@ -6,23 +5,34 @@ const manufacturerSchema = gql`
     id: ID!
     name: String!
     contactPerson: String
-    assignedRepId: String
     email: String!
     phone: String
     address: String
-    products: [Product]
+    country: String
+    
+    # Relationships
+    assignedRep: User
+    products: [Product] # Field Resolver will handle this
+    
     createdAt: String
     updatedAt: String
   }
 
   type Query {
-    getManufacturer(id: ID!): Manufacturer
     getManufacturers: [Manufacturer]
-    getManufacturersByUser(userId: ID!): [Manufacturer]
+    getManufacturer(id: ID!): Manufacturer
   }
 
   type Mutation {
-    createManufacturer(name: String!, contactPerson: String, email: String!, phone: String, address: String): Manufacturer
+    createManufacturer(
+      name: String!, 
+      contactPerson: String, 
+      email: String!, 
+      phone: String, 
+      address: String,
+      country: String
+    ): Manufacturer
+    
     updateManufacturer(id: ID!, name: String, contactPerson: String, email: String, phone: String, address: String): Manufacturer
     deleteManufacturer(id: ID!): Boolean
   }
